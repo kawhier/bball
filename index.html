@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mari Mode 🏀</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0f;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:'DM Sans',sans-serif;}
+
+#wrap{
+  position:relative;
+  width:min(520px,100vw);
+  height:min(620px,100dvh);
+  background:linear-gradient(160deg,#0c0c1e 0%,#160c08 100%);
+  overflow:hidden;border-radius:clamp(0px,3vw,24px);cursor:none;
+  border:1px solid rgba(255,255,255,0.07);
+  box-shadow:0 50px 100px rgba(0,0,0,0.8);
+}
+@media(max-width:520px){
+  body{align-items:stretch;justify-content:stretch;}
+  #wrap{width:100vw;height:100dvh;border-radius:0;}
+}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+#ui{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+
+/* HUD */
+#score-area{position:absolute;top:16px;left:20px;}
+#score-big{font-family:'Bebas Neue',cursive;font-size:60px;line-height:1;color:#fff;transition:color .15s;}
+#score-label{font-size:9px;color:rgba(255,255,255,.4);letter-spacing:2px;text-transform:uppercase;}
+
+#shots-area{position:absolute;top:16px;right:20px;text-align:right;}
+#shots-big{font-family:'Bebas Neue',cursive;font-size:60px;line-height:1;color:#fff;}
+#shots-label{font-size:9px;color:rgba(255,255,255,.4);letter-spacing:2px;text-transform:uppercase;}
+
+/* Career high badge */
+#career-area{
+  position:absolute;top:16px;left:50%;transform:translateX(-50%);
+  text-align:center;
+}
+#career-num{font-family:'Bebas Neue',cursive;font-size:28px;line-height:1;color:#ffd700;}
+#career-label{font-size:9px;color:rgba(255,215,0,.5);letter-spacing:2px;text-transform:uppercase;}
+
+/* Streak */
+#streak-wrap{
+  position:absolute;top:88px;left:50%;transform:translateX(-50%);
+  text-align:center;pointer-events:none;
+  opacity:0;transition:opacity .3s,transform .3s;transform:translateX(-50%) scale(.8);
+}
+#streak-wrap.on{opacity:1;transform:translateX(-50%) scale(1);}
+#streak-txt{font-family:'Bebas Neue',cursive;font-size:28px;color:#ff9030;}
+#streak-sub{font-size:9px;color:#ff9030;letter-spacing:2px;opacity:.7;}
+
+/* Challenge badge */
+#challenge-badge{
+  position:absolute;bottom:96px;left:50%;transform:translateX(-50%);
+  background:rgba(255,200,50,.08);border:1px solid rgba(255,200,50,.2);
+  border-radius:999px;padding:5px 18px;
+  color:#ffd700;font-size:11px;font-weight:600;white-space:nowrap;
+}
+
+/* Power */
+#power-wrap{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);width:160px;text-align:center;}
+#power-label{font-size:9px;color:rgba(255,255,255,.35);letter-spacing:2px;margin-bottom:5px;}
+#power-track{height:4px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;}
+#power-fill{height:100%;width:0%;background:linear-gradient(90deg,#e87030,#ffd700);transition:width .04s;}
+
+/* Hint */
+#hint{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);font-size:10px;color:rgba(255,255,255,.2);white-space:nowrap;letter-spacing:.5px;}
+
+/* Big float message */
+#msg{
+  position:absolute;top:38%;left:50%;
+  transform:translate(-50%,-50%) scale(0);
+  font-family:'Bebas Neue',cursive;font-size:54px;color:#fff;
+  white-space:nowrap;pointer-events:none;
+  text-shadow:0 4px 24px rgba(0,0,0,.6);
+}
+
+/* MARI MENTALITY overlay */
+#mari-overlay{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at center, rgba(255,215,0,.18) 0%, transparent 70%);
+}
+#mari-line1{font-family:'Bebas Neue',cursive;font-size:52px;color:#ffd700;letter-spacing:4px;transform:scale(0);}
+#mari-line2{font-family:'Bebas Neue',cursive;font-size:28px;color:#fff;letter-spacing:2px;margin-top:-6px;transform:scale(0);}
+#mari-line3{font-size:14px;color:rgba(255,215,0,.7);margin-top:6px;font-weight:600;transform:translateY(20px);opacity:0;}
+
+/* Game over */
+#gameover{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  background:rgba(0,0,0,.9);backdrop-filter:blur(6px);
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;color:#fff;border-radius:24px;pointer-events:all;
+}
+#go-title{font-family:'Bebas Neue',cursive;font-size:60px;letter-spacing:3px;}
+#go-rating{font-size:22px;font-weight:700;margin-bottom:4px;}
+#go-score{font-size:38px;font-family:'Bebas Neue',cursive;color:#ffd700;line-height:1;}
+#go-career{font-size:13px;color:rgba(255,215,0,.6);margin-top:-4px;}
+#go-stats{font-size:12px;color:rgba(255,255,255,.3);margin-top:2px;}
+#go-new{
+  font-size:13px;font-weight:700;color:#ffd700;
+  background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.3);
+  border-radius:999px;padding:4px 14px;display:none;
+}
+#restart-btn{
+  margin-top:12px;padding:12px 38px;background:#ffd700;color:#0a0a0f;
+  border:none;border-radius:999px;font-size:15px;font-weight:700;cursor:pointer;
+  font-family:'DM Sans',sans-serif;transition:transform .15s,box-shadow .15s;
+}
+#restart-btn:hover{transform:scale(1.06);box-shadow:0 8px 28px rgba(255,215,0,.4);}
+
+/* Goal Reached overlay */
+#goal-overlay{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  display:none;align-items:center;justify-content:center;
+  border-radius:24px;overflow:hidden;pointer-events:none;
+  z-index:20;
+}
+#goal-canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+#goal-inner{
+  position:relative;z-index:2;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;
+}
+#goal-trophy{
+  font-size:90px;line-height:1;
+  filter:drop-shadow(0 0 30px rgba(255,215,0,.9));
+  transform:scale(0);
+  animation:none;
+}
+#goal-line1{
+  font-family:'Bebas Neue',cursive;font-size:80px;line-height:.9;
+  color:#ffd700;letter-spacing:6px;
+  text-shadow:0 0 40px rgba(255,215,0,.8),0 4px 20px rgba(0,0,0,.8);
+  transform:scale(0);
+}
+#goal-line2{
+  font-family:'Bebas Neue',cursive;font-size:80px;line-height:.9;
+  color:#fff;letter-spacing:6px;
+  text-shadow:0 0 30px rgba(255,255,255,.4),0 4px 20px rgba(0,0,0,.8);
+  transform:scale(0);
+}
+#goal-pts{
+  font-family:'Bebas Neue',cursive;font-size:36px;color:#ffd700;
+  letter-spacing:4px;margin-top:10px;
+  opacity:0;transform:translateY(16px);
+}
+#goal-sub{
+  font-size:14px;font-weight:600;color:rgba(255,255,255,.7);
+  margin-top:6px;letter-spacing:2px;text-transform:uppercase;
+  opacity:0;transform:translateY(16px);
+}
+@keyframes trophyBounce{
+  0%{transform:scale(0) rotate(-20deg);}
+  60%{transform:scale(1.25) rotate(8deg);}
+  80%{transform:scale(0.9) rotate(-4deg);}
+  100%{transform:scale(1.1) rotate(0deg);}
+}
+@keyframes trophyPulse{
+  0%,100%{transform:scale(1.1);}
+  50%{transform:scale(1.18);}
+}
+@keyframes rayRotate{
+  from{transform:rotate(0deg);}
+  to{transform:rotate(360deg);}
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="court"></canvas>
+  <div id="ui">
+    <div id="score-area"><div id="score-big">0</div><div id="score-label">pts</div></div>
+    <div id="shots-area"><div id="shots-big">15</div><div id="shots-label">shots</div></div>
+    <div id="career-area"><div id="career-num">—</div><div id="career-label">career high</div></div>
+    <div id="streak-wrap"><div id="streak-txt">🔥 ×3</div><div id="streak-sub">STREAK BONUS</div></div>
+    <div id="challenge-badge">Regular — 2 pts</div>
+    <div id="power-wrap"><div id="power-label">POWER</div><div id="power-track"><div id="power-fill"></div></div></div>
+    <div id="hint">hold to charge · release to shoot</div>
+    <div id="msg"></div>
+    <div id="mari-overlay">
+      <div id="mari-line1">MARI</div>
+      <div id="mari-line2">MENTALITY 🐍</div>
+      <div id="mari-line3">new career high, there u go!</div>
+    </div>
+  </div>
+  <!-- GOAL REACHED celebration overlay -->
+  <div id="goal-overlay">
+    <canvas id="goal-canvas"></canvas>
+    <div id="goal-inner">
+      <div id="goal-trophy">🏆</div>
+      <div id="goal-line1">GOAL</div>
+      <div id="goal-line2">REACHED</div>
+      <div id="goal-pts">20 PTS</div>
+      <div id="goal-sub">you did it!!</div>
+    </div>
+  </div>
+
+  <div id="gameover">
+    <div id="go-title">FINAL</div>
+    <div id="go-rating"></div>
+    <div id="go-score"></div>
+    <div id="go-career"></div>
+    <div id="go-stats"></div>
+    <div id="go-new">🏆 NEW CAREER HIGH!</div>
+    <button id="restart-btn">Play Again</button>
+  </div>
+</div>
+
+<script>
+const wrap=document.getElementById('wrap'),canvas=document.getElementById('court'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score-big'),shotsEl=document.getElementById('shots-big');
+const msgEl=document.getElementById('msg'),powerFill=document.getElementById('power-fill');
+const badgeEl=document.getElementById('challenge-badge');
+const gameoverEl=document.getElementById('gameover');
+const goRating=document.getElementById('go-rating'),goScore=document.getElementById('go-score');
+const goCareer=document.getElementById('go-career'),goStats=document.getElementById('go-stats'),goNew=document.getElementById('go-new');
+const restartBtn=document.getElementById('restart-btn');
+const streakWrap=document.getElementById('streak-wrap'),streakTxt=document.getElementById('streak-txt');
+const careerNum=document.getElementById('career-num');
+const mariOverlay=document.getElementById('mari-overlay');
+const mariL1=document.getElementById('mari-line1'),mariL2=document.getElementById('mari-line2'),mariL3=document.getElementById('mari-line3');
+
+// Career high stored in localStorage
+let careerHigh = parseInt(localStorage.getItem('mariCareerHigh')||'0');
+careerNum.textContent = careerHigh > 0 ? careerHigh : '—';
+
+let W,H;
+// Rim (moving goal!)
+let rimX,rimY,rimW=68; // big hitbox
+let rimVX=0; // velocity for moving goal
+let rimTargetX=0;
+let rimMoveSpeed=0; // increases over time
+
+let score=0,shotsLeft=15,totalShots=15;
+let makes=0,streak=0,bestStreak=0;
+let mouse={x:260,y:480};
+let holding=false,power=0;
+let balls=[],particles=[],confetti=[];
+let rimFlash=0,rimFlashColor='#ffd700';
+let challenge=null,challengeTimer=0;
+let gameActive=true;
+let shotNum=0; // to increase difficulty over time
+
+const CHALLENGES=[
+  {label:'Buzzer Beater — 4 pts',pts:4,timeLimit:2500,key:'buzz'},
+  {label:'Nothing But Net — 3 pts',pts:3,key:'net'},
+  {label:'Bank Shot — 3 pts',pts:3,key:'bank'},
+  {label:'Regular Shot — 2 pts',pts:2,key:'regular'},
+  {label:'Regular Shot — 2 pts',pts:2,key:'regular'},
+  {label:'Regular Shot — 2 pts',pts:2,key:'regular'},
+  {label:'Left Side — 3 pts',pts:3,key:'corner_left'},
+  {label:'Right Side — 3 pts',pts:3,key:'corner_right'},
+];
+
+const MSGS={
+  regular:['KOBE!','BUCKETS!','SPLASH!','AND 1!','MONEY!'],
+  net:['SWISH!','PURE SILK!','NOTHING BUT NET!'],
+  bank:['OFF THE GLASS!','BANK!','KOBE OFF GLASS!'],
+  buzz:['BUZZER!!','GAME WINNER!','CLUTCH!!'],
+  corner_left:['ICE COLD!','LEFT CORNER!','KOBE!'],
+  corner_right:['KILLER INSTINCT!','RIGHT CORNER!','KOBE!'],
+  streak3:['ON FIRE! 🔥','HEATING UP!','LOCKED IN!'],
+  streak5:['UNSTOPPABLE!','MAMBA MODE!','NOBODY CAN STOP YOU!'],
+  miss:['Brick...','Off iron','Clank!','Airball 😬','Rattled out']
+};
+
+function resize(){
+  W=canvas.offsetWidth; H=canvas.offsetHeight;
+  canvas.width=W; canvas.height=H;
+  rimY=H*0.19;
+  rimX=W/2;
+  rimTargetX=W/2;
+}
+
+// ── MOVING GOAL (disabled – rim is fixed) ──
+function updateRim(dt){
+  // Rim stays fixed in the center
+}
+
+// ── DRAW ──
+function drawCourt(){
+  ctx.clearRect(0,0,W,H);
+
+  // BG
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#0b0b1c'); bg.addColorStop(1,'#180e08');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  // Arena glow
+  const ag=ctx.createRadialGradient(rimX,rimY,0,rimX,rimY,140);
+  ag.addColorStop(0,'rgba(255,150,40,.07)'); ag.addColorStop(1,'transparent');
+  ctx.fillStyle=ag; ctx.fillRect(0,0,W,H);
+
+  // Background dare text — upper wall, clearly visible
+  ctx.save();
+  ctx.textAlign='center';
+  const dareY = H * 0.60; // sits in the dark wall area above the floor
+
+  // Decorative divider lines
+  ctx.strokeStyle='rgba(255,215,0,0.13)';
+  ctx.lineWidth=1;
+  const lw=W*0.28;
+  ctx.beginPath(); ctx.moveTo(W/2-lw,dareY-28); ctx.lineTo(W/2+lw,dareY-28); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W/2-lw,dareY+58); ctx.lineTo(W/2+lw,dareY+58); ctx.stroke();
+
+  // Main lines
+  ctx.font='700 15px "DM Sans", sans-serif';
+  ctx.fillStyle='rgba(255,215,0,0.55)';
+  ctx.fillText('reach 20 pts and i will grant', W/2, dareY);
+  ctx.fillText('you 1 wish — and i MUST do it 🤞', W/2, dareY+22);
+
+  // Tiny label above
+  ctx.font='600 9px "DM Sans", sans-serif';
+  ctx.fillStyle='rgba(255,215,0,0.28)';
+  ctx.letterSpacing='3px';
+  ctx.fillText('THE DEAL', W/2, dareY-14);
+  ctx.restore();
+
+  const floorY=H*.79;
+
+  // Floor
+  const fl=ctx.createLinearGradient(0,floorY,0,H);
+  fl.addColorStop(0,'#7a3b10'); fl.addColorStop(1,'#3e1c06');
+  ctx.fillStyle=fl; ctx.fillRect(0,floorY,W,H-floorY);
+  ctx.strokeStyle='rgba(255,255,255,.14)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(0,floorY); ctx.lineTo(W,floorY); ctx.stroke();
+
+  // Court lines
+  ctx.strokeStyle='rgba(255,255,255,.09)'; ctx.lineWidth=1;
+  const cx2=W/2;
+  ctx.beginPath(); ctx.arc(cx2,floorY,W*.30,Math.PI,0); ctx.stroke();
+  ctx.strokeRect(cx2-75,floorY-95,150,95);
+  ctx.beginPath(); ctx.arc(cx2,floorY-95,38,Math.PI,0); ctx.stroke();
+
+  // (no moving target shadow needed)
+
+  // Backboard (moves with rim)
+  const bx=rimX,by=rimY-28,bw=84,bh=42;
+  ctx.fillStyle='rgba(255,255,255,.06)'; ctx.fillRect(bx-bw/2,by-bh,bw,bh);
+  ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=1.5; ctx.strokeRect(bx-bw/2,by-bh,bw,bh);
+  ctx.strokeStyle='rgba(255,80,80,.45)'; ctx.lineWidth=1; ctx.strokeRect(bx-23,by-22,46,16);
+
+  // Post (moves with rim)
+  ctx.strokeStyle='#3a3a3a'; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(bx,floorY); ctx.stroke();
+
+  // Rim flash glow
+  if(rimFlash>0){
+    ctx.save(); ctx.globalAlpha=rimFlash*.55;
+    ctx.beginPath(); ctx.arc(rimX,rimY,60,0,Math.PI*2);
+    ctx.fillStyle=rimFlashColor; ctx.fill(); ctx.restore();
+  }
+
+  // Rim
+  ctx.strokeStyle=rimFlash>0?rimFlashColor:'#e05a00'; ctx.lineWidth=5;
+  if(rimFlash>0){ctx.shadowColor=rimFlashColor;ctx.shadowBlur=22*rimFlash;}
+  ctx.beginPath(); ctx.ellipse(rimX,rimY,rimW/2,10,0,0,Math.PI*2); ctx.stroke();
+  ctx.shadowBlur=0;
+
+  // Net
+  ctx.strokeStyle='rgba(255,255,255,.4)'; ctx.lineWidth=1;
+  for(let i=0;i<=7;i++){
+    const t=i/7; const nx=rimX-rimW/2+t*rimW;
+    ctx.beginPath(); ctx.moveTo(nx,rimY+2); ctx.lineTo(nx+(t-.5)*7,rimY+24); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(rimX-rimW/2+5,rimY+11); ctx.lineTo(rimX+rimW/2-5,rimY+11); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rimX-rimW/2+10,rimY+20); ctx.lineTo(rimX+rimW/2-10,rimY+20); ctx.stroke();
+
+  // Zone highlights
+  if(challenge&&challenge.key==='corner_left'){
+    ctx.fillStyle='rgba(255,215,0,.1)';
+    ctx.beginPath(); ctx.arc(W*.08,floorY,40,-Math.PI/2,Math.PI/2); ctx.fill();
+  }
+  if(challenge&&challenge.key==='corner_right'){
+    ctx.fillStyle='rgba(255,215,0,.1)';
+    ctx.beginPath(); ctx.arc(W*.92,floorY,40,Math.PI/2,-Math.PI/2); ctx.fill();
+  }
+}
+
+function drawBalls(){
+  balls.forEach(b=>{
+    ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.rot*Math.PI/180);
+    // shadow
+    ctx.beginPath(); ctx.ellipse(0,b.r+2,b.r*.7,b.r*.25,0,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fill();
+    // ball
+    const g=ctx.createRadialGradient(-b.r*.3,-b.r*.3,0,0,0,b.r);
+    g.addColorStop(0,'#f09040'); g.addColorStop(.6,'#e06820'); g.addColorStop(1,'#8a2810');
+    ctx.beginPath(); ctx.arc(0,0,b.r,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+    ctx.strokeStyle='#6a2010'; ctx.lineWidth=.6; ctx.stroke();
+    // seams
+    ctx.strokeStyle='rgba(0,0,0,.3)'; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(-b.r,0); ctx.lineTo(b.r,0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,-b.r); ctx.lineTo(0,b.r); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0,0,b.r*.65,-Math.PI*.2,Math.PI*.2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0,0,b.r*.65,Math.PI*.8,Math.PI*1.2); ctx.stroke();
+    // shine
+    ctx.beginPath(); ctx.arc(-b.r*.28,-b.r*.32,b.r*.2,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,.17)'; ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawParticles(){
+  particles.forEach(p=>{
+    ctx.save(); ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+  // confetti
+  confetti.forEach(c=>{
+    ctx.save(); ctx.globalAlpha=c.life;
+    ctx.translate(c.x,c.y); ctx.rotate(c.rot);
+    ctx.fillStyle=c.color;
+    ctx.fillRect(-c.w/2,-c.h/2,c.w,c.h);
+    ctx.restore();
+  });
+}
+
+function drawAim(){
+  if(!gameActive||balls.some(b=>!b.done)) return;
+  const sx=mouse.x,sy=mouse.y;
+  const dx=rimX-sx,dy=rimY-sy;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist<40) return;
+
+  const arcH=-Math.min(dist*.45,150)*(0.7+power*.65);
+
+  // Aim dot on rim
+  ctx.save(); ctx.globalAlpha=.3+power*.3;
+  ctx.strokeStyle='#ffd700'; ctx.lineWidth=2; ctx.setLineDash([3,5]);
+  ctx.beginPath(); ctx.arc(rimX,rimY,rimW/2,0,Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+
+  // Arc
+  ctx.save(); ctx.setLineDash([5,9]); ctx.lineWidth=1.2;
+  ctx.strokeStyle=`rgba(255,255,255,${holding?.32:.2})`;
+  ctx.beginPath();
+  for(let i=0;i<=32;i++){
+    const t=i/32;
+    const bx=sx+dx*t, by2=sy+dy*t+arcH*Math.sin(Math.PI*t);
+    i===0?ctx.moveTo(bx,by2):ctx.lineTo(bx,by2);
+  }
+  ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+
+  // Ball cursor
+  ctx.save(); ctx.translate(mouse.x,mouse.y);
+  const gr=ctx.createRadialGradient(-7,-7,0,0,0,22);
+  gr.addColorStop(0,'#f09040'); gr.addColorStop(1,'#8a2810');
+  ctx.beginPath(); ctx.arc(0,0,22,0,Math.PI*2); ctx.fillStyle=gr; ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.3)'; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.moveTo(-22,0); ctx.lineTo(22,0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(0,22); ctx.stroke();
+  if(holding&&power>0){
+    ctx.strokeStyle='#ffd700'; ctx.lineWidth=2.5; ctx.globalAlpha=power;
+    ctx.beginPath(); ctx.arc(0,0,27,-Math.PI/2,-Math.PI/2+Math.PI*2*power); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBuzzerTimer(){
+  if(!challenge||challenge.key!=='buzz') return;
+  const el2=performance.now()-challengeTimer;
+  const frac=Math.max(0,1-el2/challenge.timeLimit);
+  const cx=W/2,cy=H-38,r=16;
+  ctx.strokeStyle='rgba(255,255,255,.08)'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+  if(frac<.3){ctx.shadowColor='#e24b4a';ctx.shadowBlur=14;}
+  ctx.strokeStyle=frac>.4?'#ffd700':'#e24b4a'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.PI*2*frac); ctx.stroke();
+  ctx.shadowBlur=0;
+}
+
+// ── CHALLENGE ──
+function spawnChallenge(){
+  const pool=CHALLENGES.filter(c=>c.key!==(challenge&&challenge.key));
+  challenge=pool[Math.floor(Math.random()*pool.length)];
+  badgeEl.textContent=challenge.label;
+  if(challenge.key==='buzz') challengeTimer=performance.now();
+}
+
+// ── EVAL ──
+function evalShot(ball){
+  const dx=ball.x-rimX,dy=ball.y-rimY;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  // Super generous hitbox
+  if(dist>rimW/2+16) return false;
+  if(ball.vy<0) return false;
+
+  const key=challenge?challenge.key:'regular';
+  if(key==='buzz'){
+    if(performance.now()-challengeTimer>challenge.timeLimit) return false;
+  }
+  if(key==='corner_left'&&ball.startX>W*.38) return false;
+  if(key==='corner_right'&&ball.startX<W*.62) return false;
+  return true;
+}
+
+// ── PARTICLES ──
+function spawnParticles(x,y,color,n=20){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, s=2+Math.random()*5;
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,r:2+Math.random()*4,color,life:1});
+  }
+}
+
+function spawnConfetti(x,y){
+  const colors=['#ffd700','#ff6b6b','#4ecdc4','#fff','#ff9030','#a855f7'];
+  for(let i=0;i<40;i++){
+    const a=Math.random()*Math.PI*2, s=3+Math.random()*6;
+    confetti.push({
+      x,y,vx:Math.cos(a)*s+(Math.random()-.5)*4,
+      vy:Math.sin(a)*s-8+Math.random()*-4,
+      rot:Math.random()*Math.PI*2,rotV:(Math.random()-.5)*.3,
+      w:4+Math.random()*6,h:4+Math.random()*4,
+      color:colors[Math.floor(Math.random()*colors.length)],life:1
+    });
+  }
+}
+
+// ── MESSAGE ──
+function showMessage(text,color){
+  msgEl.textContent=text; msgEl.style.color=color||'#fff';
+  msgEl.style.transition='none'; msgEl.style.transform='translate(-50%,-50%) scale(0)';
+  requestAnimationFrame(()=>{
+    msgEl.style.transition='transform .12s cubic-bezier(.34,1.9,.64,1)';
+    msgEl.style.transform='translate(-50%,-50%) scale(1)';
+    setTimeout(()=>{
+      msgEl.style.transition='transform .2s ease-in';
+      msgEl.style.transform='translate(-50%,-50%) scale(0)';
+    },820);
+  });
+}
+
+// ── MARI MENTALITY ANIMATION ──
+function triggerMariMentality(){
+  spawnConfetti(W/2,H/3);
+  spawnConfetti(W/4,H/2);
+  spawnConfetti(W*3/4,H/2);
+
+  mariOverlay.style.transition='opacity .4s';
+  mariOverlay.style.opacity='1';
+
+  mariL1.style.transition='transform .3s cubic-bezier(.34,1.8,.64,1)';
+  mariL1.style.transform='scale(1)';
+
+  setTimeout(()=>{
+    mariL2.style.transition='transform .3s cubic-bezier(.34,1.8,.64,1)';
+    mariL2.style.transform='scale(1)';
+  },200);
+
+  setTimeout(()=>{
+    mariL3.style.transition='transform .4s ease, opacity .4s ease';
+    mariL3.style.transform='translateY(0)'; mariL3.style.opacity='1';
+  },400);
+
+  setTimeout(()=>{
+    mariOverlay.style.opacity='0';
+    setTimeout(()=>{
+      mariL1.style.transform='scale(0)'; mariL2.style.transform='scale(0)';
+      mariL3.style.transform='translateY(20px)'; mariL3.style.opacity='0';
+    },300);
+  },2400);
+}
+
+// ── STREAK UI ──
+function updateStreak(){
+  if(streak>=2){
+    streakTxt.textContent='🔥 ×'+streak;
+    streakWrap.classList.add('on');
+  } else {
+    streakWrap.classList.remove('on');
+  }
+}
+
+// ── SHOOT ──
+function shoot(){
+  if(!gameActive) return;
+  if(balls.some(b=>!b.done)) return;
+  shotsLeft--; shotsEl.textContent=shotsLeft; shotNum++;
+
+  const sx=mouse.x,sy=mouse.y;
+  const dx=rimX-sx,dy=rimY-sy;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  const arcH=-Math.min(dist*.46,155)*(0.68+power*.65);
+  const totalDur=360+dist*.36;
+
+  // Jitter — very low for easy shots
+  const jitter=(1-power*.7)*16;
+  const tx=rimX+(Math.random()-.5)*jitter;
+  const ty=rimY+(Math.random()-.5)*(jitter*.25);
+
+  balls.push({x:sx,y:sy,startX:sx,startY:sy,tx,ty,arcH,totalDur,elapsed:0,vy:0,rot:0,r:21,done:false,scored:false,checked:false});
+  spawnChallenge();
+}
+
+// ── UPDATE ──
+function updateBalls(dt){
+  balls=balls.filter(b=>b.y<H+80);
+  balls.forEach(b=>{
+    if(b.done) return;
+    b.elapsed+=dt;
+    const t=Math.min(b.elapsed/b.totalDur,1);
+    const dx=b.tx-b.startX,dy=b.ty-b.startY;
+    b.x=b.startX+dx*t;
+    b.y=b.startY+dy*t+b.arcH*Math.sin(Math.PI*t);
+    b.vy=(dy+b.arcH*Math.PI*Math.cos(Math.PI*t))/b.totalDur*dt;
+    b.rot+=5;
+
+    if(!b.checked&&t>.8){
+      b.checked=true;
+      const scored=evalShot(b);
+      b.scored=scored;
+      if(scored){
+        makes++; streak++; if(streak>bestStreak) bestStreak=streak;
+        let pts=challenge?challenge.pts:2;
+        if(streak>=5) pts+=2;
+        else if(streak>=3) pts+=1;
+        score+=pts; scoreEl.textContent=score;
+        scoreEl.style.color='#ffd700';
+        setTimeout(()=>{scoreEl.style.color='#fff';},250);
+
+        let arr;
+        if(streak>=5) arr=MSGS.streak5;
+        else if(streak>=3) arr=MSGS.streak3;
+        else arr=MSGS[challenge?challenge.key:'regular'];
+        showMessage(arr[Math.floor(Math.random()*arr.length)],streak>=3?'#ffd700':'#fff');
+
+        spawnParticles(rimX,rimY,'#ffd700',26);
+        spawnParticles(rimX,rimY,'#ff9030',12);
+        rimFlash=1; rimFlashColor=streak>=3?'#00ffaa':'#ffd700';
+        updateStreak();
+      } else {
+        streak=0; updateStreak();
+        showMessage(MSGS.miss[Math.floor(Math.random()*MSGS.miss.length)],'rgba(220,80,60,.9)');
+        spawnParticles(b.x,b.y,'rgba(255,100,80,.7)',10);
+      }
+    }
+    if(t>=1){
+      b.done=true;
+      if(shotsLeft<=0) setTimeout(endGame,550);
+    }
+  });
+}
+
+function updateParticles(dt){
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.15;p.vx*=.97;p.life-=.024;});
+  particles=particles.filter(p=>p.life>0);
+  confetti.forEach(c=>{c.x+=c.vx;c.y+=c.vy;c.vy+=.22;c.vx*=.98;c.rot+=c.rotV;c.life-=.018;});
+  confetti=confetti.filter(c=>c.life>0);
+}
+
+// ── GAME LOOP ──
+let lastTs=0;
+function loop(ts){
+  const dt=Math.min(ts-lastTs,32); lastTs=ts;
+
+  if(challenge&&challenge.key==='buzz'){
+    if(performance.now()-challengeTimer>challenge.timeLimit) spawnChallenge();
+  }
+
+  rimFlash=Math.max(0,rimFlash-.035);
+  updateRim(dt);
+
+  drawCourt(); drawAim(); drawBalls(); drawParticles(); drawBuzzerTimer();
+  updateBalls(dt); updateParticles(dt);
+
+  powerFill.style.width=Math.round(power*100)+'%';
+  if(holding) power=Math.min(power+.016,1);
+
+  requestAnimationFrame(loop);
+}
+
+// ── END ──
+function endGame(){
+  gameActive=false;
+
+  // Check career high
+  let isNewHigh=false;
+  if(score>careerHigh){
+    careerHigh=score;
+    localStorage.setItem('mariCareerHigh',careerHigh);
+    careerNum.textContent=careerHigh;
+    isNewHigh=true;
+    setTimeout(triggerMariMentality,400);
+  }
+
+  const goalReached = score >= 20;
+
+  setTimeout(()=>{
+    gameoverEl.style.display='flex';
+    const pct=Math.round((makes/totalShots)*100);
+    let rating,ratingColor;
+    if(score>=20){rating='🏆 GOAL REACHED!';ratingColor='#ffd700';}
+    else if(score>=15){rating='🔥 SO CLOSE!';ratingColor='#ff9030';}
+    else if(score>=10){rating='💪 SOLID GAME';ratingColor='#88cc88';}
+    else if(score>=6){rating='📈 KEEP WORKING';ratingColor='#8888cc';}
+    else{rating='🧱 BRICK CITY';ratingColor='#cc8888';}
+    goRating.textContent=rating; goRating.style.color=ratingColor;
+    goScore.textContent=score+' pts';
+    goCareer.textContent='career high: '+careerHigh+' pts';
+    goStats.textContent=makes+'/'+totalShots+' makes · '+pct+'% · best streak ×'+bestStreak;
+    goNew.style.display=isNewHigh?'block':'none';
+  }, goalReached ? 3700 : (isNewHigh ? 2800 : 0));
+
+  if(goalReached){
+    setTimeout(()=>triggerGoalReached(()=>{}), 400);
+  }
+}
+
+// ── GOAL REACHED CELEBRATION ──
+function triggerGoalReached(callback){
+  const overlay=document.getElementById('goal-overlay');
+  const gc=document.getElementById('goal-canvas');
+  const trophy=document.getElementById('goal-trophy');
+  const line1=document.getElementById('goal-line1');
+  const line2=document.getElementById('goal-line2');
+  const pts=document.getElementById('goal-pts');
+  const sub=document.getElementById('goal-sub');
+
+  // Reset
+  [trophy,line1,line2].forEach(el=>el.style.transform='scale(0)');
+  [pts,sub].forEach(el=>{el.style.opacity='0';el.style.transform='translateY(16px)';});
+  overlay.style.display='flex';
+
+  // Canvas confetti
+  gc.width=gc.offsetWidth; gc.height=gc.offsetHeight;
+  const gctx=gc.getContext('2d');
+  const gcW=gc.width, gcH=gc.height;
+  const pieces=[];
+  const colors=['#ffd700','#ffec6e','#ff9030','#fff','#ff6b6b','#a855f7','#4ecdc4'];
+  for(let i=0;i<120;i++){
+    const a=Math.random()*Math.PI*2;
+    const s=5+Math.random()*9;
+    pieces.push({
+      x:gcW/2+(Math.random()-.5)*60,
+      y:gcH/2+(Math.random()-.5)*60,
+      vx:Math.cos(a)*s*(1+Math.random()),
+      vy:Math.sin(a)*s*(1+Math.random())-7,
+      w:5+Math.random()*9,h:4+Math.random()*6,
+      rot:Math.random()*Math.PI*2,rotV:(Math.random()-.5)*.25,
+      color:colors[Math.floor(Math.random()*colors.length)],
+      life:1
+    });
+  }
+
+  // Draw rays on canvas bg
+  function drawRays(angle){
+    gctx.clearRect(0,0,gcW,gcH);
+    // Dark gold bg
+    gctx.fillStyle='rgba(10,8,0,0.93)';
+    gctx.fillRect(0,0,gcW,gcH);
+    // Rays
+    const cx=gcW/2,cy=gcH/2;
+    const numRays=16;
+    for(let i=0;i<numRays;i++){
+      const a1=angle+(i/numRays)*Math.PI*2;
+      const a2=a1+(0.5/numRays)*Math.PI*2;
+      gctx.beginPath();
+      gctx.moveTo(cx,cy);
+      gctx.arc(cx,cy,gcW,a1,a2);
+      gctx.closePath();
+      gctx.fillStyle='rgba(255,200,30,0.055)';
+      gctx.fill();
+    }
+    // Center glow
+    const rg=gctx.createRadialGradient(cx,cy,0,cx,cy,gcW*.55);
+    rg.addColorStop(0,'rgba(255,215,0,0.22)');
+    rg.addColorStop(1,'transparent');
+    gctx.fillStyle=rg; gctx.fillRect(0,0,gcW,gcH);
+  }
+
+  let rayAngle=0, gcStart=null;
+  function gcLoop(ts){
+    if(!gcStart) gcStart=ts;
+    const elapsed=ts-gcStart;
+    rayAngle+=0.008;
+    drawRays(rayAngle);
+    // Confetti
+    pieces.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.28; p.vx*=0.985;
+      p.rot+=p.rotV; p.life-=0.012;
+      if(p.life<=0) return;
+      gctx.save(); gctx.globalAlpha=p.life;
+      gctx.translate(p.x,p.y); gctx.rotate(p.rot);
+      gctx.fillStyle=p.color;
+      gctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      gctx.restore();
+    });
+    if(elapsed<3200) requestAnimationFrame(gcLoop);
+  }
+  requestAnimationFrame(gcLoop);
+
+  // Staggered element entrances
+  const ease='cubic-bezier(.34,1.9,.64,1)';
+  setTimeout(()=>{
+    trophy.style.transition=`transform .5s ${ease}`;
+    trophy.style.transform='scale(1.1)';
+    trophy.style.animation='trophyPulse 1s ease-in-out infinite';
+  },80);
+  setTimeout(()=>{
+    line1.style.transition=`transform .4s ${ease}`;
+    line1.style.transform='scale(1)';
+  },320);
+  setTimeout(()=>{
+    line2.style.transition=`transform .4s ${ease}`;
+    line2.style.transform='scale(1)';
+  },500);
+  setTimeout(()=>{
+    pts.style.transition='opacity .4s ease, transform .4s ease';
+    pts.style.opacity='1'; pts.style.transform='translateY(0)';
+    sub.style.transition='opacity .4s ease, transform .4s ease';
+    sub.style.opacity='1'; sub.style.transform='translateY(0)';
+  },700);
+
+  // After celebration, fade out and show game over
+  setTimeout(()=>{
+    overlay.style.transition='opacity .5s ease';
+    overlay.style.opacity='0';
+    setTimeout(()=>{
+      overlay.style.display='none';
+      overlay.style.opacity='1';
+      overlay.style.transition='';
+      if(callback) callback();
+    },500);
+  },3000);
+}
+
+
+function startGame(){
+  score=0; shotsLeft=totalShots; makes=0; streak=0; bestStreak=0;
+  power=0; holding=false; balls=[]; particles=[]; confetti=[]; rimFlash=0; shotNum=0;
+  gameActive=true;
+  rimX=W/2; rimTargetX=W/2;
+  scoreEl.textContent='0'; scoreEl.style.color='#fff';
+  shotsEl.textContent=totalShots;
+  gameoverEl.style.display='none';
+  streakWrap.classList.remove('on');
+  careerNum.textContent=careerHigh>0?careerHigh:'—';
+  spawnChallenge();
+}
+
+// Rim movement disabled – rim stays fixed
+
+// ── EVENTS ──
+wrap.addEventListener('mousemove',e=>{
+  const r=wrap.getBoundingClientRect();
+  mouse.x=e.clientX-r.left; mouse.y=e.clientY-r.top;
+});
+wrap.addEventListener('mousedown',e=>{
+  if(!gameActive||balls.some(b=>!b.done)) return;
+  holding=true; power=0;
+});
+wrap.addEventListener('mouseup',e=>{
+  if(!gameActive||!holding) return;
+  holding=false; shoot(); power=0;
+});
+wrap.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const r=wrap.getBoundingClientRect();
+  mouse.x=e.touches[0].clientX-r.left; mouse.y=e.touches[0].clientY-r.top;
+},{passive:false});
+wrap.addEventListener('touchstart',e=>{
+  if(!gameActive) return;
+  holding=true; power=0;
+  const r=wrap.getBoundingClientRect();
+  mouse.x=e.touches[0].clientX-r.left; mouse.y=e.touches[0].clientY-r.top;
+});
+wrap.addEventListener('touchend',()=>{
+  if(!holding) return;
+  holding=false; shoot(); power=0;
+});
+restartBtn.addEventListener('click',startGame);
+window.addEventListener('resize',resize);
+
+resize(); startGame();
+requestAnimationFrame(ts=>{lastTs=ts; loop(ts);});
+</script>
+</body>
+</html>
